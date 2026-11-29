@@ -86,10 +86,11 @@ PlaybackRuntime -- PlaybackCoordinator -- TizenVideoPlayer -- <video> (native HL
 
 ## Further reading
 
-- [`TODO/ACTIVE.md`](TODO/ACTIVE.md): open work, measurements on the set, and the
-  inspector route.
-- [`TODO/inherited-tizen-notes.md`](TODO/inherited-tizen-notes.md): what Tizen 3
-  was measured to provide.
+- [`docs/architecture.md`](docs/architecture.md): what is shared with the
+  Android TV client, what differs, and what Chromium 47 lacks.
+- [`docs/server-api.md`](docs/server-api.md): how this client uses the Macha API.
+- [`TODO/ACTIVE.md`](TODO/ACTIVE.md): open work, what has been seen on the set,
+  and the inspector route.
 - [`docs/principles-and-laws.md`](docs/principles-and-laws.md): the laws every
   Macha project shares.
 - `macha-ts/docs/writing-a-player.md`: the contracts behind core's `Player`.
