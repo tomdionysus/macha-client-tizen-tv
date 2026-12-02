@@ -1,5 +1,6 @@
 import packageInfo from './package.json';
-import type { Plugin } from 'vite';
+import { parseAst, type Plugin } from 'vite';
+import { eagerCompile } from './src/build/eagerCompile';
 import legacy from '@vitejs/plugin-legacy';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -47,6 +48,23 @@ function samsungManifest(version: string): Plugin {
   };
 }
 
+/** The legacy entry chunk, compiled once on Chromium 47 instead of three times: see `eagerCompile`. */
+function legacyEagerCompile(): Plugin {
+  return {
+    name: 'macha-legacy-eager-compile',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      // The polyfills are an entry too, and are not wrapped in System.register.
+      const entries = Object.values(bundle).filter(
+        (output) => output.type === 'chunk' && output.isEntry && !output.name.startsWith('polyfills'),
+      );
+      if (entries.length !== 1) this.error(`expected one legacy entry chunk, found ${entries.map((entry) => entry.fileName).join(', ')}`);
+      for (const chunk of entries) if (chunk.type === 'chunk') chunk.code = eagerCompile(chunk.code, parseAst);
+    },
+  };
+}
+
 export default defineConfig({
   // A widget loads from file://, so every asset path is relative.
   base: './',
@@ -58,6 +76,7 @@ export default defineConfig({
       renderModernChunks: false,
       additionalLegacyPolyfills: ['core-js/proposals/global-this'],
     }),
+    legacyEagerCompile(),
     samsungManifest(packageInfo.version),
   ],
   test: {
