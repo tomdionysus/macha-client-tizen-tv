@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionMintFailure } from '@machafoundation/core';
-import { accessState, lapsedIdentity, stillAdmitted } from './access';
+import { accessState, admissionEnded, lapsedIdentity, stillAdmitted } from './access';
 
 const refused: SessionMintFailure = {
   reason: 'refused',
@@ -100,6 +100,14 @@ describe('admission ending', () => {
     });
   });
 
+  it('raises the wall on a refusal after admission, carrying the server code', () => {
+    expect(accessState(true, refused, ['media_viewer'], 'refused')).toEqual({
+      kind: 'sign-in',
+      because: 'refused',
+      code: 'anonymous_disabled',
+    });
+  });
+
   it('says nothing new when nothing ended the admission', () => {
     // No reason on the ordinary wall, so the latch cannot take it for a lapse.
     expect(accessState(true, undefined, [])).toEqual({ kind: 'sign-in' });
@@ -119,6 +127,28 @@ describe('the latch', () => {
 
   it('lets a lapsed identity through', () => {
     expect(stillAdmitted(true, { kind: 'sign-in', because: 'identity-changed' })).toBe(false);
+  });
+
+  it('lets a refused session through, since core will not ask again', () => {
+    expect(stillAdmitted(true, { kind: 'sign-in', because: 'refused' })).toBe(false);
+  });
+});
+
+describe('what ended an admission', () => {
+  const changed = { from: 'tvtest', to: 'anonymous', at: 1 };
+
+  it('puts the viewer signing out first, then a lapsed identity, then a refusal', () => {
+    expect(admissionEnded(true, true, refused, changed, [])).toBe('signed-out');
+    expect(admissionEnded(false, true, refused, changed, [])).toBe('identity-changed');
+    expect(admissionEnded(false, true, refused, undefined, ['media_viewer'])).toBe('refused');
+  });
+
+  it('reads a refusal only once settled, so a sign-in under way is not walled', () => {
+    expect(admissionEnded(false, false, refused, undefined, undefined)).toBeUndefined();
+  });
+
+  it('does not take an unreachable cluster for a refusal', () => {
+    expect(admissionEnded(false, true, unreachable, undefined, undefined)).toBeUndefined();
   });
 
   it('does not admit on anything but an allowed state', () => {

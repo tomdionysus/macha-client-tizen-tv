@@ -19,6 +19,10 @@ describe('what this set is asked for', () => {
   it('has core hold a source until the node has produced it, which native HLS cannot ride out', () => {
     expect(new TizenVideoPlayer().needsProducedSource).toBe(true);
   });
+
+  it('has core keep a paused remux warm, since one decoder leaves nothing to recover behind', () => {
+    expect(new TizenVideoPlayer().needsPipelineKeptWarm).toBe(true);
+  });
 });
 
 describe('the media element as evidence', () => {
