@@ -15,13 +15,65 @@ differs.
 Decided by Tom, 2026-11-05: books, import and manage are not on the TV
 (identify went with manage); letterboxing is correct as drawn.
 
+## On `develop` since v0.1.0 (committed and pushed 2026-12-02)
+
+Typecheck clean, 375 tests, Samsung build green and installed on the set.
+
+- **Core comes from npm**, `^0.24.0`: the release with the skip helpers,
+  `SessionManager.username`, session renewal and the segments walk. Never
+  point `package.json` at a local checkout of core.
+- **Skip intro, recap, credits and preview.** `src/app/useMediaSegments.ts`
+  fetches `catalogue.segments(session.mediaId)` once per file; any failure,
+  including the 404 from nodes before server 0.97.0, means no button.
+  `PlayerScreen.tsx` uses core's `activeSegment` and `segmentSkip` on
+  `intent.positionMs`. A skip is `runtime.seek(end_ms)`, and the button hides
+  if that returns false. Credits that run to the end offer "Next episode", or
+  nothing without one. With the chrome hidden the button stands alone in
+  `SKIP_SCOPE`, and OK presses it without bringing the chrome up; with the
+  chrome up it sits above the titlebar in the chrome's scope.
+  `skipSegmentLabel` in `viewerText.ts`.
+- **Per-account stores** (core `5be221e`): `MachaProvider` builds Continue
+  Watching and the queue with `sessionManager.username`, rebuilt only when the
+  account changes.
+- **A refused session ends the admission** (Tom, 2026-12-01): `admissionEnded`
+  in `access.ts` adds `refused`, read only once the session is ready, and
+  shows sign-in carrying the server's code. `isSignedOut` knows
+  `SessionRefusedError`.
+- **Session renewal** is core's (`e3edfa9`), live from server 0.98.0 (`PATCH
+  /api/v1/session`, 30-day window, `session.max_lifetime_ms` cap of 90 days
+  by default). Nothing in this client. Before 0.98.0 a signed-in set meets
+  sign-in 30 days after its last sign-in.
+- **`needsPipelineKeptWarm`** on `TizenVideoPlayer`, from the pause freeze
+  (2026-11-29), with its test. Core reads it.
+- The `books` category label is back: core's `SearchCategoryKey` has it.
+
+Next:
+
+- [x] **Skip seen on the set** (2026-12-02, two episodes of one season from
+      macha-19, segments from chapters): the intro button appears alone
+      bottom right, OK seeks to the segment's end with the chrome hidden and
+      plays on, end credits offer "Next episode" and OK opens the following
+      episode. Segment times are the container's raw chapter times (macha-19);
+      right where the container starts at 0, and a nonzero start is the
+      server's to fix, never an offset here.
+- [x] **Skip on a mixed cluster.** On 2026-12-02 only macnessa answered
+      segments (0.97.1); dunfaire and inverbeg on 0.96.2 answer `404 endpoint
+      not found`. Core `fd3e8e3` (in 0.24.0) walks on past that
+      404; seen on the set with dunfaire preferred, no pin. Segments are
+      probed lazily on first use and shared across the cluster (macha-19:
+      no background pass; 0.98.0 reprobes every video once and puts times on
+      the playback clock).
+- [x] Pause for more than 80 s, then resume: played on with no freeze (Tom,
+      2026-12-02, an episode on the set; core's keep-warm, and 0.97.0
+      reviving a reclaimed pipeline).
+- [x] Committed and pushed on Tom's word (2026-12-02).
+
 ## Where things stand
 
-- **Git:** `develop` is `af7963f` (Search offers no Books category), pushed.
-  `main` and the tag `v0.1.0` are on `7691b6f`, one commit behind, because Tom
-  asked for a push without a merge.
-- **On the set:** `af7963f` is installed. Tom is signed in.
-- **Core** comes from npm, `^0.24.0`.
+- **Git:** `main` and the tag `v0.1.0` are on `7691b6f`; `develop` is ahead of
+  them.
+- **On the set:** `develop` as pushed, on core 0.24.0 from npm.
+  Tom is signed in.
 
 ## Seen on the set
 
@@ -29,7 +81,8 @@ Decided by Tom, 2026-11-05: books, import and manage are not on the TV
   error (Tom, through the inspector).
 - The logo (Tom confirmed) and posters, including Continue Watching's expired
   signed URLs, which now load through core (inspector: no broken images).
-- Load event at 18.6 s with the inspector attached, against about 68 s before.
+- Load event at 18.6 s with the inspector attached, against about 68 s before;
+  7.1 s clean since the eager compile (2026-12-02).
 - Registering the transport keys succeeds since `tv.inputdevice` was added.
 
 ## Not yet seen
@@ -38,31 +91,38 @@ Decided by Tom, 2026-11-05: books, import and manage are not on the TV
       field.
 - [ ] Movies, TV Shows, detail, series, season, Music, Search, Status,
       Settings: looks against the Android TV client, focus, Back.
-- [ ] Search's category toggles are Movies, TV Shows and Music only.
+- [x] Search's category toggles are Movies, TV Shows and Music only (read on
+      the set, 2026-12-02).
 - [ ] Playback: seek, resume, the options panel, subtitles, episode next and
       previous, auto-advance, and return from standby. `TizenVideoPlayer` has
       unit tests on its pure parts only.
 - [ ] A transport key press during playback.
 - [ ] Failover between nodes on this set. The stall watchdog is its only
       detector here, and the combination has never been seen to work.
-- [ ] One Movies card draws its letter placeholder: does that title have
-      artwork?
+- [x] Movies cards with the letter placeholder: 3 of 613 movies, and the
+      catalogue has no artwork for any of them, own or effective (2026-12-02).
+      Correct as drawn; the gap is in the metadata.
 
 ## Open, not started
 
-- [ ] **Launch time.** The screen is black until the bundle has run. Time a
-      clean launch (no inspector) and trace it. A static splash in
-      `index.html` would show the logo at once. The 43 s handler measured on
-      the old build was never identified.
+- [x] **Launch time** (2026-12-02, `3a6cac9`). A clean launch reached its
+      load event at 19.2 s; 18.2 s of it was V8 parsing the 718 KB bundle
+      three times, once per wrapper it is nested in (profiled: three equal
+      thirds). `src/build/eagerCompile.ts`, run on the legacy chunk by
+      `vite.config.ts`, parenthesises the three so each compiles once: load
+      event at 7.1 s, Home drawn. `index.html` now draws the App's splash
+      (logo 320 px, centred, measured) before the bundle runs; React replaces
+      it on mount. Tom's eyes: a launch shows the logo at once, then Home
+      with no flash between.
 - [ ] **Panel size.** `webapis.productinfo` (needs Samsung's `webapis.js`)
       could say whether the panel is UHD, for capping automatic play as the
       Android client does. Costs a script at startup; Tom has not asked.
 - [ ] **For core, not here:** the MPEG-TS preference is not gated on what the
       node performing the session can emit (`copy_into_mpegts` is read from one
       node, and another may serve). Raise with the Core session if it bites.
-- [ ] **Possibly in the Android TV client too:** its `viewerText.ts` had no
-      label for core's `books` search category, and its artwork has the same
-      expired-URL gap this client fixed. Neither checked there.
+- [x] **The Android TV client's artwork gap** (2026-12-02): its `LazyArtwork`
+      has no token fallback after the header-free URLs are refused. Told that
+      session with the evidence; its fix is its own.
 
 ## The inspector on the set
 
