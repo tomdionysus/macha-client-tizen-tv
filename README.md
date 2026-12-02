@@ -46,9 +46,12 @@ npm run install-tv   # builds, packages, signs, installs and launches
 `install-samsung.sh` has the defaults. The build carries one server address, set
 in `.env.samsung`; change it there, or in the app's Settings.
 
-**Core is linked.** `package.json` uses the sibling checkout
-(`file:../macha-ts`): clone it beside this repo and run `npm run build` there,
-because this client imports core's `dist`.
+**Core is linked for now** (`file:../macha-ts`): clone it beside this repo and
+run `npm run build` there, because this client imports core's `dist`. Releases
+come from npm: move to the core release that carries what `develop` uses, and
+never release while linked:
+`test -L node_modules/@machafoundation/core` must fail first, because
+`npm install` keeps an existing symlink silently.
 
 ## Check
 
