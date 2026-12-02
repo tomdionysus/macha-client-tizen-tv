@@ -74,18 +74,34 @@ export function MachaProvider({ children }: { children: ReactNode }): React.JSX.
     [registry],
   );
 
-  // Scoped to the client id, so two sets on one cluster keep separate state.
+  const [sessionReady, setSessionReady] = useState(sessionManager.isReady);
+  /**
+   * The account the session belongs to, undefined for none or not yet known.
+   * Core keeps naming it across a re-mint, so the stores below are rebuilt
+   * only when the account really changes, and never flash empty.
+   */
+  const [account, setAccount] = useState(sessionManager.username);
+
+  useEffect(
+    () =>
+      sessionManager.subscribe(() => {
+        setSessionReady(sessionManager.isReady);
+        setAccount(sessionManager.username);
+      }),
+    [],
+  );
+
+  // Scoped to the client id, so two sets on one cluster keep separate state,
+  // and to the account, so the next viewer to sign in on this set does not
+  // see the last one's Continue Watching. Nothing reads them before the
+  // session is ready, by when the account is known.
   const stores = useMemo(() => {
     const clientId = getClientId();
     return {
-      continueWatching: new ContinueWatchingStore(clientId),
-      queue: new PlaybackQueueStore(clientId),
+      continueWatching: new ContinueWatchingStore(clientId, account),
+      queue: new PlaybackQueueStore(clientId, account),
     };
-  }, []);
-
-  const [sessionReady, setSessionReady] = useState(sessionManager.isReady);
-
-  useEffect(() => sessionManager.subscribe(() => setSessionReady(sessionManager.isReady)), []);
+  }, [account]);
 
   useEffect(() => {
     sessionManager.start(registry);

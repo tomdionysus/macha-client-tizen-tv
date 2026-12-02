@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fontsource/roboto": "^5.2.0",
-    "@machafoundation/core": "^0.23.0",
+    "@machafoundation/core": "^0.24.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },

@@ -46,7 +46,7 @@ npm run install-tv   # builds, packages, signs, installs and launches
 `install-samsung.sh` has the defaults. The build carries one server address, set
 in `.env.samsung`; change it there, or in the app's Settings.
 
-**Core comes from npm** (`@machafoundation/core` `^0.23.0`), never from a
+**Core comes from npm** (`@machafoundation/core` `^0.24.0`), never from a
 local checkout: a change this client needs waits for core's release.
 
 ## Check

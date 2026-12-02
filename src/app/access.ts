@@ -19,8 +19,28 @@ import {
  *   `isReady` is commonly false afterwards.
  * - `identity-changed`: core reports the change (`lastIdentityChange`) and the
  *   capability (`roles`) separately; `lapsedIdentity` reads them together.
+ * - `refused`: the cluster refused a session after admission (a re-mint
+ *   after a 401, say). Final: core no longer asks again on a timer (its
+ *   58b769f), and sends nothing without a token, so only a sign-in ends it.
+ *   Tom, 2026-12-01: show sign-in.
  */
-export type AdmissionEnded = 'signed-out' | 'identity-changed';
+export type AdmissionEnded = 'signed-out' | 'identity-changed' | 'refused';
+
+/** What ended an admission, from the facts core states; `signedOut` is the viewer's own. */
+export function admissionEnded(
+  signedOut: boolean,
+  ready: boolean,
+  failure: SessionMintFailure | undefined,
+  identity: SessionIdentityChange | undefined,
+  roles: readonly UserRole[] | undefined,
+): AdmissionEnded | undefined {
+  if (signedOut) return 'signed-out';
+  if (lapsedIdentity(identity, roles)) return 'identity-changed';
+  // Only once settled: a reason left from an earlier attempt must not raise
+  // a wall while a sign-in is under way.
+  if (ready && failure?.reason === 'refused') return 'refused';
+  return undefined;
+}
 
 export type AccessState =
   /** Still asking. Show what is already there and nothing new. */
@@ -46,7 +66,10 @@ export function accessState(
   ended?: AdmissionEnded,
 ): AccessState {
   // Above `ready`: after `signOut` the lifecycle may not have settled.
-  if (ended) return { kind: 'sign-in', because: ended };
+  if (ended) {
+    const code = ended === 'refused' ? failure?.code : undefined;
+    return code ? { kind: 'sign-in', because: ended, code } : { kind: 'sign-in', because: ended };
+  }
   if (!ready) return { kind: 'checking' };
   if (failure?.reason === 'unreachable') return { kind: 'offline' };
   if (failure?.reason === 'refused') {

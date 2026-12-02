@@ -49,7 +49,7 @@ import { OfflineScreen } from './screens/OfflineScreen';
 import { useCurrentSession } from './app/useCurrentSession';
 import {
   accessState,
-  lapsedIdentity,
+  admissionEnded,
   useAccessLatched,
   useSessionFacts,
   type AdmissionEnded,
@@ -105,15 +105,12 @@ function Shell(): React.JSX.Element {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string>();
   /**
-   * What ends an admission already held: the viewer signing out, or core
-   * stating the session's identity changed to one with no roles. Anything
+   * What ends an admission already held: the viewer signing out, core
+   * stating the session's identity changed to one with no roles, or the
+   * cluster refusing a session, which core no longer asks again. Anything
    * else after admission is a transient the latch absorbs. See `access.ts`.
    */
-  const ended: AdmissionEnded | undefined = signedOut
-    ? 'signed-out'
-    : lapsedIdentity(identity, roles)
-      ? 'identity-changed'
-      : undefined;
+  const ended: AdmissionEnded | undefined = admissionEnded(signedOut, sessionReady, failure, identity, roles);
   const access = useAccessLatched(accessState(sessionReady, failure, roles, ended));
   const [settingsWhileLocked, setSettingsWhileLocked] = useState(false);
   /** A stack, so Back unwinds level by level. The last entry is the visible screen. */

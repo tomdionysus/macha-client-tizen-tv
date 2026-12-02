@@ -21,7 +21,7 @@ Decided by Tom, 2026-11-05: books, import and manage are not on the TV
   `main` and the tag `v0.1.0` are on `7691b6f`, one commit behind, because Tom
   asked for a push without a merge.
 - **On the set:** `af7963f` is installed. Tom is signed in.
-- **Core** comes from npm, `^0.23.0`.
+- **Core** comes from npm, `^0.24.0`.
 
 ## Seen on the set
 
