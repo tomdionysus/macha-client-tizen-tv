@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PassedOverVersion, PlaybackStartProgress, PlaybackStatusDescription, QualityCeiling, TechnicalSummary, VersionStep } from '@machafoundation/core';
+import { SessionRefusedError, type PassedOverVersion, type PlaybackStartProgress, type PlaybackStatusDescription, type QualityCeiling, type TechnicalSummary, type VersionStep } from '@machafoundation/core';
 import {
   alphabetKeyLabel,
+  skipSegmentLabel,
   fileLine,
   qualityLabel,
   errorText,
@@ -56,6 +57,14 @@ describe('viewer text', () => {
     }
   });
 
+  it('names each skippable segment, and still offers a kind a later server adds', () => {
+    expect(skipSegmentLabel('intro')).toBe('Skip intro');
+    expect(skipSegmentLabel('credits')).toBe('Skip credits');
+    expect(skipSegmentLabel('recap')).toBe('Skip recap');
+    expect(skipSegmentLabel('preview')).toBe('Skip preview');
+    expect(skipSegmentLabel('cold-open')).toBe('Skip');
+  });
+
   it("shows the alphabet strip's catch-all as #", () => {
     expect(alphabetKeyLabel('other')).toBe('#');
     expect(alphabetKeyLabel('A')).toBe('A');
@@ -90,6 +99,10 @@ describe('isSignedOut', () => {
   it('recognises a 401 or 403 anywhere down the chain', () => {
     expect(isSignedOut(new Error('x', { cause: Object.assign(new Error('401'), { status: 401 }) }))).toBe(true);
     expect(isSignedOut(Object.assign(new Error('403'), { status: 403 }))).toBe(true);
+  });
+
+  it('recognises a session the cluster refused, which carries no status of its own', () => {
+    expect(isSignedOut(new SessionRefusedError({ reason: 'refused', message: 'no' }))).toBe(true);
   });
 
   it('does not call an outage a sign-out', () => {

@@ -35,6 +35,17 @@ export class TizenVideoPlayer implements Player {
    */
   readonly needsProducedSource = true;
 
+  /**
+   * A paused remux session must be kept warm by core. After 60 s with no
+   * stream request the node stops the pipeline, and every later segment
+   * answers 404; this set's player then plays what it holds and freezes with
+   * no error (measured 2026-11-29: 80 s and longer pauses froze, 36 s and 51 s
+   * did not). With one decoder there is no second element to recover behind
+   * the picture, so the stream must not go cold. Core is not yet at a release
+   * that reads this; until then it is inert.
+   */
+  readonly needsPipelineKeptWarm = true;
+
   private host?: HTMLElement;
   private video?: HTMLVideoElement;
   private listeners = new Set<(event: PlaybackEvent) => void>();
