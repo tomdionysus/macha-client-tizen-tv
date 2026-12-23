@@ -53,7 +53,11 @@ core.
   segment that is not ready, so the player declares `needsProducedSource` and
   core holds the source until the node has produced it. The start and stall
   watchdogs are core's; the stall watchdog is the whole of failover detection,
-  because the native player can fail without raising an error.
+  because the native player can fail without raising an error. The native
+  player starts only at a keyframe and, sent between two, plays from the later
+  one, so `src/player/hlsKeyframes.ts` reads the generation's segment starts
+  (keyframes, under `INDEPENDENT-SEGMENTS`) and every seek aims at the one at
+  or before its target: a seek lands up to one segment early, never late.
 - **Focus.** The registry and its scoring are the Android TV client's. Each
   element reads its own rectangle (`getBoundingClientRect`) at the press, so
   nothing is measured ahead and a scrolled page needs no correction.

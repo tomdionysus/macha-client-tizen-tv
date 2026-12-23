@@ -296,22 +296,26 @@ export function PlayerScreen({
    * skip lands are core's (`activeSegment`, `segmentSkip`), on title time, as
    * core's intent position is. Credits that run to the end offer the next
    * episode, as the end of the title would play it; with none there is
-   * nothing to skip to. Hidden once a seek is refused, which the session's
-   * notice then explains.
+   * nothing to skip to. A segment is offered once per file: this set lands a
+   * skip on the keyframe before the segment's end, still inside it, and a
+   * refused seek is explained by the session's notice.
    */
-  const segments = useMediaSegments(playback?.session?.mediaId);
+  const mediaId = playback?.session?.mediaId;
+  const segments = useMediaSegments(mediaId);
   const segment = playback?.fatalError || starting ? undefined : activeSegment(segments, playback?.intent.positionMs ?? 0);
   const skip = segment ? segmentSkip(segment, duration || undefined) : undefined;
   const nextEpisode = isEpisode && episodeNav?.next && availableToPlay(episodeNav.next) ? episodeNav.next : undefined;
-  const [refusedSkip, setRefusedSkip] = useState<number | undefined>();
+  const [spentSkip, setSpentSkip] = useState<string | undefined>();
+  const segmentKey = segment ? `${mediaId}@${segment.start_ms}` : undefined;
   const skipOffer =
-    !segment || !skip || refusedSkip === segment.start_ms
+    !segment || !skip || spentSkip === segmentKey
       ? undefined
       : skip.kind === 'seek'
         ? {
             label: skipSegmentLabel(segment.kind),
             run: () => {
-              if (!runtime.seek(skip.positionMs)) setRefusedSkip(segment.start_ms);
+              setSpentSkip(segmentKey);
+              runtime.seek(skip.positionMs);
             },
           }
         : nextEpisode && onPlayEpisode

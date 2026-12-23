@@ -12,7 +12,14 @@ import {
 } from '@machafoundation/core';
 import { browserMediaWatchdogEnvironment } from '../platform/mediaWatchdogEnvironment';
 import { WebMediaTimeline } from '../platform/WebMediaTimeline';
+import { keyframeSeekTarget, keyframeTimesMs, mediaPlaylistUrl } from './hlsKeyframes';
 import { VideoSubtitles } from './videoSubtitles';
+
+async function fetchText(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
 
 /**
  * Core's `Player` over Chromium 47's media element and the set's native HLS
@@ -67,6 +74,11 @@ export class TizenVideoPlayer implements Player {
   private mediaTimeline?: WebMediaTimeline;
   private lastPublishedEvent?: PlaybackEvent;
   private initialSeekCleanup?: () => void;
+  /**
+   * The current source's keyframes, generation-local, where this set's player
+   * can start (`hlsKeyframes.ts`). Empty until read, and for a plain file.
+   */
+  private keyframesMs: readonly number[] = [];
 
   /**
    * A terminal error raised while paused. Nobody is waiting, so it is held
@@ -122,6 +134,7 @@ export class TizenVideoPlayer implements Player {
     this.activeSource = undefined;
     this.mediaTimeline = undefined;
     this.lastPublishedEvent = undefined;
+    this.keyframesMs = [];
     this.log.info('source-load-begin', {
       mode: source.mode,
       mimeType: source.mimeType,
@@ -164,7 +177,9 @@ export class TizenVideoPlayer implements Player {
   /**
    * Point the element at a source and arm what watches it. `positionMs` is the
    * server's `seek_offset_ms` into the generation: where to seek to once the
-   * media clock's origin is known, not where that clock begins.
+   * media clock's origin is known, not where that clock begins. The seek is
+   * aimed at the keyframe at or before it, which is the generation's start
+   * unless a later segment begins sooner; at the start, there is no seek.
    */
   private attachSource(
     video: HTMLVideoElement,
@@ -174,15 +189,19 @@ export class TizenVideoPlayer implements Player {
     sourceGeneration: number,
   ): void {
     this.mediaTimeline = new WebMediaTimeline(source.mode, positionMs, 'generation-start');
+    const keyframes: Promise<readonly number[]> = source.isManifest
+      ? this.loadKeyframes(source.url, sourceGeneration)
+      : Promise.resolve([]);
 
     if (positionMs > 0) {
       const readinessEvents = ['loadedmetadata', 'loadeddata', 'canplay'] as const;
+      const isCurrent = () => playRequestGeneration === this.playRequestGeneration && video === this.video;
       const cleanupInitialSeek = () => {
         for (const name of readinessEvents) video.removeEventListener(name, initialSeek);
         if (this.initialSeekCleanup === cleanupInitialSeek) this.initialSeekCleanup = undefined;
       };
       const initialSeek = () => {
-        if (playRequestGeneration !== this.playRequestGeneration || video !== this.video) {
+        if (!isCurrent()) {
           cleanupInitialSeek();
           return;
         }
@@ -190,17 +209,24 @@ export class TizenVideoPlayer implements Player {
         // may expose a non-zero clock, so a source-local time never goes
         // straight into currentTime.
         this.publish(video);
-        const targetMediaMs = this.mediaTimeline?.toMediaTime(positionMs);
-        if (targetMediaMs === undefined) return;
-        this.log.info('initial-local-seek', {
-          requestedPositionMs: positionMs,
-          targetMediaMs,
-          mediaOriginMs: this.mediaTimeline?.mediaOriginMs,
-          before: videoState(video),
-        });
-        video.currentTime = targetMediaMs / 1000;
+        if (this.mediaTimeline?.toMediaTime(0) === undefined) return;
         cleanupInitialSeek();
-        this.publish(video);
+        void keyframes.then((keyframesMs) => {
+          if (!isCurrent()) return;
+          const aimedMs = keyframeSeekTarget(keyframesMs, positionMs);
+          const targetMediaMs = this.mediaTimeline?.toMediaTime(aimedMs);
+          if (targetMediaMs === undefined) return;
+          this.log.info('initial-local-seek', {
+            requestedPositionMs: positionMs,
+            aimedMs,
+            targetMediaMs,
+            mediaOriginMs: this.mediaTimeline?.mediaOriginMs,
+            before: videoState(video),
+          });
+          if (aimedMs === 0) return;
+          video.currentTime = targetMediaMs / 1000;
+          this.publish(video);
+        });
       };
       for (const name of readinessEvents) video.addEventListener(name, initialSeek);
       this.initialSeekCleanup = cleanupInitialSeek;
@@ -217,6 +243,25 @@ export class TizenVideoPlayer implements Player {
     video.src = source.url;
     this.watchForStarvedStart(video, source, sourceGeneration);
     this.watchForStall(video, source, sourceGeneration);
+  }
+
+  /**
+   * The generation's keyframes, read from its media playlist. A failure means
+   * none are known, and seeks go where they are asked, as before.
+   */
+  private async loadKeyframes(url: string, sourceGeneration: number): Promise<readonly number[]> {
+    try {
+      const playlist = await fetchText(url);
+      const mediaUrl = mediaPlaylistUrl(playlist, url);
+      const media = mediaUrl === undefined || mediaUrl === url ? playlist : await fetchText(mediaUrl);
+      const keyframesMs = keyframeTimesMs(media);
+      if (sourceGeneration === this.sourceGeneration) this.keyframesMs = keyframesMs;
+      this.log.info('keyframes-read', { count: keyframesMs.length });
+      return keyframesMs;
+    } catch (error) {
+      this.log.warn('keyframes-unread', { url, error: error instanceof Error ? error.message : String(error) });
+      return [];
+    }
   }
 
   private ensureMediaElement(): HTMLVideoElement {
@@ -375,13 +420,16 @@ export class TizenVideoPlayer implements Player {
       return;
     }
     this.publish(video);
-    const targetMediaMs = this.mediaTimeline?.toMediaTime(positionMs);
+    // Aimed at a keyframe: this set plays from the next one when sent between two.
+    const aimedMs = keyframeSeekTarget(this.keyframesMs, positionMs, this.lastPublishedEvent?.positionMs);
+    const targetMediaMs = this.mediaTimeline?.toMediaTime(aimedMs);
     if (targetMediaMs === undefined) {
       this.log.warn('local-seek-before-timeline-origin', { positionMs, state: videoState(video) });
       return;
     }
     this.log.info('local-seek-request', {
       positionMs,
+      aimedMs,
       targetMediaMs,
       mediaOriginMs: this.mediaTimeline?.mediaOriginMs,
       state: videoState(video),
