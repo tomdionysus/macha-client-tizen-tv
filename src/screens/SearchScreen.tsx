@@ -12,6 +12,7 @@ import {
   type SearchCategoryKey,
   type MediaSummary,
   type AlphabetIndexKey,
+  type TitleArticles,
 } from '@machafoundation/core';
 import { MediaCard } from '../components/MediaCard';
 import { TvTextInput } from '../components/TvTextInput';
@@ -36,9 +37,12 @@ import { CARD_FRAME, colour, controlRow, focusFrame, layout, pageGutter, px, rem
  */
 export function SearchScreen({
   api,
+  articles,
   onOpen,
 }: {
   api: MediaApi;
+  /** The server's leading title words, from `useMacha`. */
+  articles: TitleArticles;
   onOpen: (media: MediaSummary) => void;
 }): React.JSX.Element {
   const [query, setQuery] = useState('');
@@ -49,13 +53,13 @@ export function SearchScreen({
   const [categories, setCategories] = useState<SearchCategoryKey[]>([...DEFAULT_SEARCH_CATEGORIES]);
   // Core's search names every hit: an episode with its series, a track as
   // "Artist - Album (year)".
-  const ordered = useMemo(() => orderMedia(results, sort, SEARCH_SORTS), [results, sort]);
+  const ordered = useMemo(() => orderMedia(results, sort, SEARCH_SORTS, articles), [results, sort, articles]);
   // Asks the same question again (`.search-bar-refresh`).
   const [refreshToken, setRefreshToken] = useState(0);
   // The A-Z index only in title order, where a letter marks a run of the grid.
   const indexed = sort === 'title';
   // A letter leads only to titles that can take focus.
-  const alphabet = useAlphabetIndex(useMemo(() => (indexed ? ordered.filter(availableToPlay) : []), [indexed, ordered]));
+  const alphabet = useAlphabetIndex(useMemo(() => (indexed ? ordered.filter(availableToPlay) : []), [indexed, ordered]), articles);
 
   const scroller = useRef<HTMLDivElement | null>(null);
   const cards = useRef(new Map<string, HTMLDivElement>());
@@ -63,7 +67,7 @@ export function SearchScreen({
   useEffect(() => {
     const normalised = query.trim();
     // Core's rule: "the", "an" and "a" do not count towards the minimum.
-    if (!isSearchable(normalised)) {
+    if (!isSearchable(normalised, articles)) {
       setResults([]);
       setError(undefined);
       setSearching(false);
@@ -89,7 +93,7 @@ export function SearchScreen({
       active = false;
       clearTimeout(timer);
     };
-  }, [api, query, categories, refreshToken]);
+  }, [api, articles, query, categories, refreshToken]);
 
   // The search bar sits above the results and scrolls away with them: when
   // focus leaves the results and the strip for anything else (the bar, Up from
@@ -171,7 +175,7 @@ export function SearchScreen({
 
         {query.trim().length === 0 ? null : searching && results.length === 0 ? (
           <Loading />
-        ) : !isSearchable(query) || categories.length === 0 || results.length === 0 ? (
+        ) : !isSearchable(query, articles) || categories.length === 0 || results.length === 0 ? (
           // `.search-empty`: one line for every way a query comes back empty.
           <Text style={styles.empty}>Nothing found. Try different search terms or filters.</Text>
         ) : (

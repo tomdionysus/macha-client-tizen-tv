@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { sortMediaByIndexedTitle, type MediaSummary } from '@machafoundation/core';
+import { availableAlphabetKeys, sortMediaByIndexedTitle, type MediaSummary } from '@machafoundation/core';
 import { firstMediaIdByKey, isMediaFocusId, mediaFocusId } from './useAlphabetIndex';
 import { tvFocus } from './tvFocus';
 
@@ -16,6 +16,9 @@ const LIBRARY = [
   media('m4', 'Northfield'),
   media('m5', 'Tidewater'),
 ];
+
+/** The server's list, as a node sends it. */
+const ARTICLES = ['the', 'a', 'an'];
 
 beforeEach(() => {
   while (tvFocus.suspended) tvFocus.suspend()();
@@ -36,7 +39,7 @@ describe('the contract between the strip and the grid', () => {
 
 describe('jumping to a letter', () => {
   it('selects the first title in the bucket, in indexed order', () => {
-    const sorted = sortMediaByIndexedTitle(LIBRARY);
+    const sorted = sortMediaByIndexedTitle(LIBRARY, ARTICLES);
     const stops = sorted.map((item) => tvFocus.register({ id: mediaFocusId(item.id) }));
 
     // Core decides the order within M; this follows whatever it decided.
@@ -49,25 +52,32 @@ describe('jumping to a letter', () => {
   });
 
   it('puts a numeric title in the # bucket rather than under its digit', () => {
-    const sorted = sortMediaByIndexedTitle(LIBRARY);
+    const sorted = sortMediaByIndexedTitle(LIBRARY, ARTICLES);
     // '28 Paper Lanterns' sorts first because '#' leads the index.
     expect(sorted[0]?.title).toBe('28 Paper Lanterns');
   });
 
   it('offers no target for a letter with nothing behind it', () => {
     // The strip also renders empty letters unfocusable; this guards `jumpTo` itself.
-    const buckets = firstMediaIdByKey(sortMediaByIndexedTitle(LIBRARY));
+    const buckets = firstMediaIdByKey(sortMediaByIndexedTitle(LIBRARY, ARTICLES), ARTICLES);
     expect(buckets.get('Q')).toBeUndefined();
     expect(buckets.get('M')).toBeDefined();
   });
 
   it('takes the first title of a bucket, not merely any member of it', () => {
-    const sorted = sortMediaByIndexedTitle(LIBRARY);
-    const buckets = firstMediaIdByKey(sorted);
+    const sorted = sortMediaByIndexedTitle(LIBRARY, ARTICLES);
+    const buckets = firstMediaIdByKey(sorted, ARTICLES);
     const firstUnderM = sorted.find((item) => buckets.get('M') === item.id);
     const everyM = sorted.filter((item) => buckets.get('M') !== undefined
       && item.title.replace(/^the\s+/i, '').toUpperCase().startsWith('M'));
     expect(firstUnderM?.id).toBe(everyM[0]?.id);
+  });
+
+  it('letters a title by what it is filed under, as the strip does', () => {
+    const filed: MediaSummary = { ...media('m6', 'Meridian Two'), sortTitle: 'Quarry' };
+    const buckets = firstMediaIdByKey([filed], ARTICLES);
+    expect([...buckets.keys()]).toEqual([...availableAlphabetKeys([filed], ARTICLES)]);
+    expect(buckets.get('Q')).toBe('m6');
   });
 });
 

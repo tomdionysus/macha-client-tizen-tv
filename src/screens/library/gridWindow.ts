@@ -77,6 +77,17 @@ export function mountedRows({
   return { first: Math.max(0, visibleFirst - overscan), last: Math.min(rows - 1, visibleLast + overscan) };
 }
 
+/**
+ * The heights standing in for the rows not mounted, above and below those
+ * that are, so the grid costs the same to draw however long the list is.
+ * Every row but the first carries `rowGap` above it, mounted or not.
+ */
+export function rowSpacers({ first, last }: RowRange, rows: number, pitch: number, rowGap: number): { before: number; after: number } {
+  if (rows <= 0) return { before: 0, after: 0 };
+  if (last < first) return { before: 0, after: rows * pitch - rowGap };
+  return { before: first > 0 ? first * pitch - rowGap : 0, after: (rows - 1 - last) * pitch };
+}
+
 /** The row holding item `index`. */
 export function rowOf(index: number, columns: number): number {
   return Math.floor(index / Math.max(1, columns));

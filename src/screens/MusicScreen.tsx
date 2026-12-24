@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { ScrollView, View, type Style } from '../components/primitives';
-import { sortMediaByIndexedTitle, type MediaApi, type MediaSummary } from '@machafoundation/core';
+import { sortMediaByIndexedTitle, type MediaApi, type MediaSummary, type TitleArticles } from '@machafoundation/core';
 import { useRefreshableAsync } from '../hooks/useAsync';
 import { ErrorMessage, Loading, PageTitle, RefreshError } from '../components/Status';
 import { firstAvailableIndex } from '../components/availability';
@@ -16,13 +16,16 @@ import { CARD_FRAME, layout, pageGutter, rem } from '../styles/theme';
  */
 export function MusicScreen({
   api,
+  articles,
   onOpen,
 }: {
   api: MediaApi;
+  /** The server's leading title words, from `useMacha`. */
+  articles: TitleArticles;
   onOpen: (media: MediaSummary) => void;
 }): React.JSX.Element {
   const result = useRefreshableAsync(() => api.albums(), [api]);
-  const items = useMemo(() => sortMediaByIndexedTitle(result.value ?? []), [result.value]);
+  const items = useMemo(() => sortMediaByIndexedTitle(result.value ?? [], articles), [result.value, articles]);
   const firstFocus = firstAvailableIndex(items);
 
   const scroller = useRef<HTMLDivElement | null>(null);

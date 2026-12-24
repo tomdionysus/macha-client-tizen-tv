@@ -36,6 +36,7 @@ import { TopBar, type NavItem } from './components/TopBar';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Loading } from './components/Status';
 import { HomeScreen } from './screens/HomeScreen';
+import type { LibraryKind, LibraryPlace } from './screens/library/pagedLibrary';
 import { LibraryScreen } from './screens/LibraryScreen';
 import { DetailScreen } from './screens/DetailScreen';
 import { SeriesScreen, SeasonScreen } from './screens/SeriesScreen';
@@ -92,7 +93,11 @@ function routeForMedia(media: MediaSummary): Route {
 }
 
 function Shell(): React.JSX.Element {
-  const { services, continueWatching, sessionReady } = useMacha();
+  const { services, continueWatching, sessionReady, articles } = useMacha();
+  // Where focus was in each library: the screen unmounts under a detail
+  // page, and a paged list can only return to a card by its position.
+  // A ref, so a move does not redraw the shell.
+  const libraryPlaces = useRef<Partial<Record<LibraryKind, LibraryPlace>>>({});
   // Identity, for display only; the gate below reads roles from the token.
   const { session, refresh: refreshSession } = useCurrentSession(services.usersApi, sessionReady);
   // Refused, unreachable or still open, from facts core states; an absent
@@ -127,6 +132,15 @@ function Shell(): React.JSX.Element {
   const focusToRestore = useRef<string | undefined>(undefined);
   /** Set when the top bar chose the next screen, so focus stays on its button (`routeFocus`). */
   const chosenFromNav = useRef(false);
+
+  /**
+   * The library's place, while Back is returning to that very card. Any other
+   * way in, or a card remembered from another trail, starts at the top.
+   */
+  const placeToRestore = (kind: LibraryKind): LibraryPlace | undefined => {
+    const place = libraryPlaces.current[kind];
+    return place && focusToRestore.current === mediaFocusId(place.id) ? place : undefined;
+  };
 
   const push = useCallback(
     (next: Route) => {
@@ -453,13 +467,31 @@ function Shell(): React.JSX.Element {
   ) : route.name === 'movies' ? (
     // Keyed by kind, or React keeps one instance mounted across both lists and
     // a sort chosen on Movies carries over to TV Shows.
-    <LibraryScreen key="movies" api={services.mediaApi} kind="movies" onOpen={open} />
+    <LibraryScreen
+      key="movies"
+      api={services.mediaApi}
+      lists={services.mediaListApi} slices={services.slices}
+      articles={articles}
+      kind="movies"
+      onOpen={open}
+      place={placeToRestore('movies')}
+      onPlace={(place) => (libraryPlaces.current.movies = place)}
+    />
   ) : route.name === 'shows' ? (
-    <LibraryScreen key="shows" api={services.mediaApi} kind="shows" onOpen={open} />
+    <LibraryScreen
+      key="shows"
+      api={services.mediaApi}
+      lists={services.mediaListApi} slices={services.slices}
+      articles={articles}
+      kind="shows"
+      onOpen={open}
+      place={placeToRestore('shows')}
+      onPlace={(place) => (libraryPlaces.current.shows = place)}
+    />
   ) : route.name === 'music' ? (
-    <MusicScreen api={services.mediaApi} onOpen={open} />
+    <MusicScreen api={services.mediaApi} articles={articles} onOpen={open} />
   ) : route.name === 'search' ? (
-    <SearchScreen api={services.mediaApi} onOpen={open} />
+    <SearchScreen api={services.mediaApi} articles={articles} onOpen={open} />
   ) : route.name === 'status' ? (
     <StatusScreen api={services.clusterStatusApi} />
   ) : route.name === 'settings' ? (

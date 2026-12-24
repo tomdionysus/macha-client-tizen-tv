@@ -2,8 +2,10 @@ import { useCallback, useMemo } from 'react';
 import {
   alphabetIndexKey,
   availableAlphabetKeys,
+  orderedTitle,
   type AlphabetIndexKey,
   type MediaSummary,
+  type TitleArticles,
 } from '@machafoundation/core';
 import { tvFocus } from './tvFocus';
 
@@ -36,10 +38,11 @@ export function isMediaFocusId(id: string | undefined): id is string {
  */
 export function firstMediaIdByKey(
   items: readonly MediaSummary[],
+  articles: TitleArticles,
 ): Map<AlphabetIndexKey, string> {
   const result = new Map<AlphabetIndexKey, string>();
   for (const item of items) {
-    const key = alphabetIndexKey(item.title);
+    const key = alphabetIndexKey(orderedTitle(item), articles);
     if (!result.has(key)) result.set(key, item.id);
   }
   return result;
@@ -52,10 +55,10 @@ export interface AlphabetIndexState {
   jumpTo: (key: AlphabetIndexKey) => string | undefined;
 }
 
-export function useAlphabetIndex(items: readonly MediaSummary[]): AlphabetIndexState {
-  const firstItemByKey = useMemo(() => firstMediaIdByKey(items), [items]);
+export function useAlphabetIndex(items: readonly MediaSummary[], articles: TitleArticles): AlphabetIndexState {
+  const firstItemByKey = useMemo(() => firstMediaIdByKey(items, articles), [items, articles]);
 
-  const availableKeys = useMemo(() => availableAlphabetKeys([...items]), [items]);
+  const availableKeys = useMemo(() => availableAlphabetKeys([...items], articles), [items, articles]);
 
   const jumpTo = useCallback(
     (key: AlphabetIndexKey) => {

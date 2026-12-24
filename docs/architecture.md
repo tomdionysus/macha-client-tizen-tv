@@ -35,7 +35,8 @@ core.
 - **Copied unchanged:** the platform-neutral logic and its tests: `src/app/`
   (navigation stack rules, access gate, library trail, resume and progress),
   `src/text/viewerText.ts`, `src/hooks/tvFocus.ts`, `src/hooks/focusScroll.ts`,
-  `src/screens/library/gridWindow.ts`, `src/screens/player/*.ts`.
+  `src/screens/library/gridWindow.ts` (plus `rowSpacers`, this client's own),
+  `src/screens/player/*.ts`.
 - **Ported line for line:** every screen and component. React Native's boxes
   become `View`, `Text`, `ScrollView` and `Image` from
   `src/components/primitives.tsx`, and styles stay inline objects from
@@ -45,6 +46,20 @@ core.
 
 ## What differs, and why
 
+- **Library lists.** Movies and TV Shows come in sorted pages from the server
+  through core's `WindowedList`, read by position under the rows on screen,
+  as the phone client's Films grid does; nothing is fetched, parsed or sorted
+  whole, so a large library does not freeze the set. Placeholders hold a
+  card's place until its page lands, and a letter on the A to Z strip asks
+  the server where that letter starts (`src/screens/library/pagedLibrary.ts`).
+  A node without the list routes gets today's whole list, mapped and
+  sorted by core a few milliseconds at a time (`orderMediaInSlices`).
+  Only the rows near the viewport are drawn, between two spacers
+  (`rowSpacers`), so a draw costs the same at any length. Back returns to a
+  card by its position and sort, kept per library in `App.tsx`. A
+  build with `VITE_MACHA_FAKE_CATALOGUE=<n>` reads core's fake catalogue of
+  that many films instead, to measure the grid; other builds leave it out.
+  (Prepared on unreleased core; see TODO/ACTIVE.md.)
 - **Playback.** `TizenVideoPlayer` drives one `<video>` through the set's
   native HLS player. No standby, no handover and no hls.js: Chromium 47's
   MediaSource takes only fMP4, and fMP4 is what this set breaks on (HEVC is a

@@ -11,44 +11,44 @@ says what is shared and what differs.
 
 ## Resume here
 
-- **In progress:** list loading with no freeze while loading (Tom,
-  2026-12-23): adopt the phone client's approach (session "Macha Phone
-  Client", `../macha-client-rn`, files `src/hooks/useWindowedList.ts`,
-  `src/app/movies/index.tsx`). Tom chose "prepare and measure now": build
-  against local core, uncommitted, ship on npm core once core releases and
-  Macha serves the routes (planned after server 0.97.3). Against live nodes
-  the phone still loads whole and still freezes.
-  State of the work (2026-12-23, 18:00Z):
-  1. `node_modules/@machafoundation/core` is a symlink to `../macha-ts` via
-     `npm install --no-save`; package.json and the lockfile untouched
-     (copies in the scratchpad). Undo with `npm ci` before any commit.
-  2. Done, typecheck clean, 392 tests: the articles change from core after
-     0.24.0 (`MachaProvider` reads `readArticles()`, exposes `articles`,
-     App passes it to Library, Music and Search); `useWindowedList.ts`;
-     `library/pagedLibrary.ts` + 6 tests (seen red); `LibraryScreen.tsx`
-     is `LibraryScreen` choosing `PagedLibrary` (core's `WindowedList`
-     over `mediaListApi.page`, placeholders, every letter offered, a jump
-     asks `letterQuery`) or `WholeLibrary` (falls back on
-     `isCatalogueListsUnsupported`), one shared `LibraryGrid`; Back
-     returns by a `LibraryPlace` per kind in a ref in App's Shell.
-  3. Done: measuring build `VITE_MACHA_FAKE_CATALOGUE=<n>` (and
-     `VITE_MACHA_FAKE_DELAY_MS`) swaps `mediaListApi` for core's
-     `FakeCatalogueLists` in `MachaProvider`, through Vite `define`; a
-     normal build folds it out (744,042 bytes against 747,493 with it).
-  4. Next: measure on the set (off since 17:45Z; Tom: "not today"): today's whole-list split (fetch, parse, sort, first
-     draw) on the live library, then the paged grid on a 50,000-title
-     fake: first draw, frame times while scrolling, a letter jump, Back.
-     Check `requestIdleCallback` on Chromium 47 before choosing
-     `yieldToHost`. Send the figures to the phone client.
-  5. Core added `catalogueSortFor(key)` on develop (`fca869b`, dist not
-     rebuilt): same mappings, undefined for `relevance`. When Core says dist
-     is built, drop ours and write `catalogueSortFor(sort) ?? 'title'`.
-     Known differences, Core's to close: `recent` pages by the server's
-     first-added time but the whole list orders by `updated_ns` (they part
-     after a re-catalogue); the server sorts on `sort_title`, the whole list
-     on the shown title. Year ties agree.
-  6. Ship once core is on npm with the list routes and a node serves them:
-     `npm ci`, bump core, commit on Tom's word.
+- **In progress:** list loading with no freeze (Tom, 2026-12-23), the way the
+  phone client does it (session "Macha Phone Client", `../macha-client-rn`).
+  Written against local core, on the local branch `paged-library`; never
+  yet run on the set. How it
+  works is in [`docs/architecture.md`](../docs/architecture.md), "Library
+  lists". Typecheck clean, 393 tests.
+  - `node_modules/@machafoundation/core` is a symlink to `../macha-ts` (from
+    `npm install --no-save`); package.json and the lockfile are untouched.
+    Run `npm ci` before anything goes onto `develop`.
+
+  Next, in order:
+  1. Measure on the set (off the network since 17:45Z; waits on Tom to
+     switch it on; "not today", 2026-12-24). On the live library: fetch, parse, sort and first draw,
+     each apart. Then a `VITE_MACHA_FAKE_CATALOGUE=50000` build: first draw,
+     frame times while scrolling, a letter jump. Check that
+     `requestIdleCallback` exists on Chromium 47 before choosing core's
+     `yieldToHost`. Send the figures to the phone client, and to core the
+     load wall time and longest task: its whole lists now come in pages of
+     200 (`008a8ec`), a guess until measured.
+  2. On the same fake build, check by hand what no test covers: Back to a
+     card far down, under each sort; a sort change keeps focus on its
+     control; a letter far away lands on its card, and
+     one pressed then left does not pull focus back; holding Down does not
+     outrun the pages.
+  3. Ship once core is on npm with the list routes and a node serves them
+     (server 0.98.0, not released; live nodes run 0.97.3): `npm ci`, bump core, commit on Tom's word.
+
+  Known gaps:
+  - The whole list is mapped and sorted in slices (core `3394a34`), but its
+    A to Z index is still built in one go during render, and Search still
+    sorts its results in one go. Time both before changing either.
+  - Back to a show the viewer did not reach through the library (an episode
+    opened from Home, say) starts at the top of the paged list: its position
+    is not known. The whole list still finds it by id.
+
+  The phone's live figures to compare with (A85, whole lists): p99 frame
+  500 ms (672 films) and 700 ms (147 shows) on 0.14.1, 89-105 ms on its
+  develop; most of the old freeze was rendering, not core's parse.
 - **Waits on macha-19:** exact starts, server option B (Tom chose it,
   2026-12-02): a remux generation whose timeline starts at the requested time,
   behind a switch. When it says the switch is live, test on the set: first
@@ -75,7 +75,9 @@ says what is shared and what differs.
 
 - **Git:** `main` and the tag `v0.1.0` on `f8e4c3d`; `develop` carries the
   keyframe fix (committed and pushed 2026-12-23, Tom's word). The list work
-  is uncommitted and stays so until core is on npm.
+  is on the local branch `paged-library` (Tom, 2026-12-24), not pushed: it
+  does not build on npm's core 0.24.0. Move it onto `develop` once core is
+  released.
 - **On the set:** `develop` with the keyframe fix, on core 0.24.0 from npm. Tom is signed in.
 
 ## Not yet seen
