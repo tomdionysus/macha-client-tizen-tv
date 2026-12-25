@@ -13,19 +13,23 @@ says what is shared and what differs.
 
 - **In progress:** list loading with no freeze (Tom, 2026-12-23), the way the
   phone client does it (session "Macha Phone Client", `../macha-client-rn`).
-  Written against local core, on the local branch `paged-library`; never
-  yet run on the set. How it
-  works is in [`docs/architecture.md`](../docs/architecture.md), "Library
-  lists". Typecheck clean, 393 tests.
+  Written against local core, on the local branch `paged-library`; never yet
+  run on the set. How it works is in
+  [`docs/architecture.md`](../docs/architecture.md), "Library lists". Typecheck clean, 395 tests, Samsung build passes.
+  Android TV's log has been read for parity up to its `da795fc`.
   - `node_modules/@machafoundation/core` is a symlink to `../macha-ts` (from
     `npm install --no-save`); package.json and the lockfile are untouched.
     Run `npm ci` before anything goes onto `develop`.
+  - Core's next release also breaks `Platform`: `playerFor(media)` for
+    `createPlayer()`, and no `Player.detach()`. Changed over here (core
+    `7862f98`). Playback needs a look on the set before shipping.
 
   Next, in order:
-  1. Measure on the set (off the network since 17:45Z; waits on Tom to
-     switch it on; "not today", 2026-12-24). On the live library: fetch, parse, sort and first draw,
-     each apart. Then a `VITE_MACHA_FAKE_CATALOGUE=50000` build: first draw,
-     frame times while scrolling, a letter jump. Check that
+  1. Measure on the set (Tom switched it on, 2026-12-25). On the live library: fetch, parse, sort and
+     first draw, each apart. Then a `VITE_MACHA_FAKE_CATALOGUE=50000` build:
+     first draw, frame times while scrolling, a letter jump. Use
+     `scripts/press-timing.mjs` (its header says how): checked against a
+     known freeze in desktop Chromium, never yet on Chromium 47. Check that
      `requestIdleCallback` exists on Chromium 47 before choosing core's
      `yieldToHost`. Send the figures to the phone client, and to core the
      load wall time and longest task: its whole lists now come in pages of
@@ -53,6 +57,14 @@ says what is shared and what differs.
   2026-12-02): a remux generation whose timeline starts at the requested time,
   behind a switch. When it says the switch is live, test on the set: first
   frame at 102.0 s with offset 0, against 96.555 s now.
+- **https on the set, unproven.** The app is built with
+  `http://NODE_ADDRESS:7438` (`.env.samsung`). Macha has advised keeping 7438
+  open to the local subnet in the coming firewall (2026-12-25). But the node
+  addresses the cluster hands out are https, and their chain ends at ISRG Root
+  X2, which a 2017 set probably does not trust: if so, failover to another
+  node cannot work here. When the set is on, try
+  `https://NODE_HOST`, and read the saved and remembered
+  addresses.
 - **Waits on Tom's eyes:** see "Not yet seen".
 
 ## Decisions
@@ -70,6 +82,14 @@ says what is shared and what differs.
   `isCatalogueListsUnsupported` falls back to the whole list.
 - Segment times are the server's clock; this client never adds an offset
   (server 0.98.0 moves them onto the playback clock).
+- The offline screen lists the addresses and says it could not connect, never
+  that no server answered: a browser cannot tell a refused certificate from
+  silence, and Android's native check of each address has no equal here
+  (2026-12-25).
+- Law 2 now reserves a share for background work, which must happen however
+  busy the node is. Carried from Macha `48cfc014` into
+  `docs/principles-and-laws.md` (Tom's words, relayed by the LDC,
+  2026-12-25: "Carry it as written").
 
 ## Where things stand
 
@@ -85,6 +105,8 @@ says what is shared and what differs.
 - [ ] A launch shows the logo at once, then Home with no flash between.
 - [ ] Sign-in on the remote: Return closes the keyboard, Up and Down leave a
       field.
+- [ ] The offline screen with the server addresses under it (seen only in
+      desktop Chromium).
 - [ ] Movies, TV Shows, detail, series, season, Music, Search, Status,
       Settings: looks against the Android TV client, focus, Back.
 - [ ] Playback: seek, resume, the options panel, subtitles, episode next and
@@ -95,6 +117,9 @@ says what is shared and what differs.
 
 ## Open, not started
 
+- [ ] **Music favourites, play counts, recently played.** Core has the stores
+      (`MusicLibraryStore`, `MusicPlayCounter`, unreleased). Tom has not asked
+      for them here; the Android TV client is the reference.
 - [ ] **Panel size.** `webapis.productinfo` could say whether the panel is
       UHD, for capping automatic play as the Android client does. Tom has not
       asked.

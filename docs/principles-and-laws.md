@@ -21,8 +21,9 @@ transcode, or treat a local cache as authority.
 whatever bulk media is doing. Cached or stored client state is an optimisation
 or history, never proof of server state or a live playback session.
 
-**Playback resources have one owner.** `PlaybackRuntime` owns the player and
-the coordinator; the coordinator owns the server session. React presents
+**Playback resources have one owner.** The platform owns the player;
+`PlaybackRuntime` alone drives it, and owns the coordinator; the coordinator
+owns the server session. React presents
 snapshots and binds surfaces; a route change never creates or destroys
 playback. Play, pause and local seeks act at once and are never blocked by
 server preparation. New intent supersedes obsolete work.
@@ -49,12 +50,20 @@ or embedded.
 1. **Thou Shalt Not Make Control Wait.** Membership, health, cancellation,
    shutdown and the control work needed to admit a viewer never queue behind,
    or run inline with, bulk data work.
-2. **Thou Shalt Not Make The Viewer Wait.** Playback start, reads and seeks
-   have overwhelming priority. No throughput gain justifies viewer-visible
-   delay or buffering.
+2. **Thou Shalt Not Make The Viewer Wait. And no viewer may be allowed to make
+   another viewer wait.** Playback startup, reads, seeks, and the control work
+   required to serve them have priority over everything but control, to a
+   point. Maintenance and background work must happen: a share of the node's
+   CPU, bandwidth, memory and time is always reserved for it, an idle node gives
+   it all of them, and its share rises as its backlog grows, up to a bound,
+   whatever the viewer is doing. The loader has a reserved share of its own.
+   Within what is left the viewer comes first, and loader and background work
+   may cost a viewer no more than their shares. The shares are options with
+   documented defaults, not part of the law; none of them may be zero.
 3. **Thou Shalt Not Make The Ingester/Loader Wait, Unless It Would Make The
    Viewer Wait.** Without viewer contention, ingest uses the capacity there
-   is. It may be paced by real limits, never by an artificial quiet period.
+   is. It may be paced by real limits, never by an artificial quiet period. It
+   yields to a viewer down to its reserved share and no further.
 4. **Thou Shalt Not Shoot Thyself In The Foot.** Nothing may leave the node,
    or the client, in a state it cannot recover from alone. This overrides the
    other three. The test: a television in another room that nobody will
@@ -69,9 +78,17 @@ The order is priority, not exclusion:
 control > viewer >> loader > speculative
 ```
 
+**Speculative**, or background, work is everything nobody is waiting for. It
+comes last but it must happen: none of it is switched off or starved because
+the node or the client is busy (law 2). In this client it is saving watch
+progress, noting sessions an earlier run left open (closing them belongs in
+core), artwork, reading library pages and subtitles ahead, looking up the
+neighbouring episodes, and diagnostics.
+
 A lower class may hold only a bounded amount of uninterruptible work when a
-higher class arrives, and the loader must still make progress under sustained
-viewing.
+higher class arrives. The loader's share and the background share must each
+prove continued progress under sustained viewing, for every kind of work in
+the class. A gate that waits for the node to be quiet breaks this.
 
 ## End to end
 
@@ -101,6 +118,9 @@ Check any material client change against these:
   ingest, diagnostics or speculative work?
 - Can playback start, transport or seek wait on bookkeeping, caching,
   read-ahead or presentation?
+- Can any loader or background work be switched off, given a zero share or
+  starved because the node or the client is busy? Does an idle one give
+  background work everything, and does its share rise with its backlog?
 - Can a route or render lifecycle create or destroy playback resources?
 - Is any retry, queue, buffer, cache or recovery loop unbounded?
 - Is polling introduced where an event or state transition exists?

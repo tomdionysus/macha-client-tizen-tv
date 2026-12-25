@@ -25,6 +25,8 @@ export class TizenPlatform implements Platform {
 
   private cached?: PlaybackCapabilities;
   private readonly log = createClientLogger('playback.capabilities.tizen');
+  /** Lives as long as the application, so nothing destroys it. */
+  private readonly player = new TizenVideoPlayer();
 
   /**
    * What to ask for, kept apart from `capabilities`, which state what the
@@ -113,9 +115,9 @@ export class TizenPlatform implements Platform {
     return samsungDisplayResolution();
   }
 
-  /** The player core drives. Called once, from `PlaybackRuntime`. */
-  createPlayer(): Player {
-    return new TizenVideoPlayer();
+  /** The one player, for every title. Core asks on each request. */
+  playerFor(): Player {
+    return this.player;
   }
 
   exitApplication(): void {

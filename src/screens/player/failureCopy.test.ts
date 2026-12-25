@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT_SESSION_LIMIT_COPY, failureCopy } from './failureCopy';
+import { ACCOUNT_TRANSCODE_LIMIT_CODE } from '@machafoundation/core';
+import { ACCOUNT_SESSION_LIMIT_COPY, ACCOUNT_TRANSCODE_LIMIT_COPY, failureCopy } from './failureCopy';
 import { errorText } from '../../text/viewerText';
 
 describe('failureCopy', () => {
@@ -17,6 +18,14 @@ describe('failureCopy', () => {
     const error = new Error('Playback failed');
 
     expect(failureCopy(error, () => true).headline).toBe(ACCOUNT_SESSION_LIMIT_COPY);
+  });
+
+  it('says the account is at its conversion limit when core says so', () => {
+    const refusal = Object.assign(new Error('refused'), { code: ACCOUNT_TRANSCODE_LIMIT_CODE });
+    const wrapped = new Error('Playback failed', { cause: refusal });
+
+    expect(failureCopy(wrapped).headline).toBe(ACCOUNT_TRANSCODE_LIMIT_COPY);
+    expect(failureCopy(new Error('Playback failed')).headline).not.toBe(ACCOUNT_TRANSCODE_LIMIT_COPY);
   });
 
   it("keeps the server's own sentence as small print, and never core's message", () => {

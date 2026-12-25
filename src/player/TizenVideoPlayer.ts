@@ -107,12 +107,6 @@ export class TizenVideoPlayer implements Player {
     this.host = undefined;
   }
 
-  detach(): void {
-    this.log.debug('detach');
-    this.stop();
-    this.host = undefined;
-  }
-
   /**
    * Resolves once dispatched, never when buffering completes: waiting would
    * stall the coordinator's failover timing. Every replacement is an

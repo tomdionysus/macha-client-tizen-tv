@@ -84,6 +84,9 @@ core.
 - **Text fields.** A field owns OK and the caret keys while it has DOM focus,
   and the set's keyboard is up. Return closes it; Up and Down leave it.
 - **Storage** is `localStorage`, synchronous, so there is nothing to hydrate.
+- **Offline screen.** Lists the server addresses and says the set could not
+  connect. The Android TV client asks each address natively and says which
+  answered or had its certificate refused; a browser is told none of that.
 - **Volume** is the television's. The element stays at unity.
 - **Artwork** is plain `<img>`. A Continue Watching entry keeps the signed URL
   it was saved with, which expires; when every URL an image can use has been
